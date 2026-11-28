@@ -1,4 +1,4 @@
-﻿namespace LiveWallpaperX
+﻿namespace LiveWallpaperX.Project
 {
     public static class Language
     {
@@ -38,7 +38,7 @@
             name = name.ToLowerInvariant();
             Languages.TryGetValue(name, out LanguagePack? value);
             value ??= Languages.FirstOrDefault().Value;
-
+            Languages.Clear();
             return value;
         }
 

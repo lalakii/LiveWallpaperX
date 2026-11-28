@@ -2,6 +2,7 @@
 	<PropertyGroup>
 		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 		<AssemblyName>LiveWallpaperX</AssemblyName>
+		<RootNamespace>LiveWallpaperX.Project</RootNamespace>
 		<OutputType>WinExe</OutputType>
 		<LangVersion>preview</LangVersion>
 		<TargetFrameworks>net462</TargetFrameworks>
