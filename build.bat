@@ -1,5 +1,7 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0" || exit /b 1
+rd /s /q bin
+rd /s /q obj
 dotnet build .\LiveWallpaperWin32.slnx -p:PlatformTarget=x86 -v:q
 dotnet build .\LiveWallpaperWin32.slnx -p:PlatformTarget=x64 -v:q
 dotnet build .\LiveWallpaperWin32.slnx -p:PlatformTarget=arm64 -v:q

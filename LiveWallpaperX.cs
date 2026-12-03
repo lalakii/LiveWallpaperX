@@ -30,6 +30,9 @@ namespace LiveWallpaperX.Project
         [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)]
         private static extern IntPtr FindWindowEx(IntPtr hWndParent, IntPtr hWndChildAfter, string lpszClass, IntPtr lpszWindow);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out IntPtr lpdwProcessId);
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -68,6 +71,7 @@ namespace LiveWallpaperX.Project
         });
         private static IntPtr mWorker = IntPtr.Zero;
         private static FileStream? mPidLock;
+        private static int mSessionId;
         private static string? mLangName;
         private readonly byte mValueTypes;
         private bool mPlaying = true;
@@ -209,7 +213,9 @@ namespace LiveWallpaperX.Project
             try
             {
                 var bw = new BinaryWriter(mPidLock);
-                bw.Write(Process.GetCurrentProcess().Id);
+                var proc = Process.GetCurrentProcess();
+                mSessionId = proc.SessionId;
+                bw.Write(proc.Id);
                 bw.Flush();
             }
             catch
@@ -261,12 +267,67 @@ namespace LiveWallpaperX.Project
             if (mResetEvent.Value.WaitOne(20 * 1000))
             {
                 Invoke(SetParent, Handle, mWorker);
+                if (GetWindowThreadProcessId(mWorker, out IntPtr pid) != 0)
+                {
+                    WaitProcExit((int)pid);
+                }
+            }
+            else if (MessageBox.Show("Please restart the application. If this message continues to appear, your system may be incompatible.", "Restart Required", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK)
+            {
+                RestartApp();
             }
             else
             {
-                MessageBox.Show("This system is not compatible.");
                 Quit();
             }
+        }
+
+        private void WaitProcExit(int pid)
+        {
+            var explorerProc = Process.GetProcessById(pid);
+            if (explorerProc != null)
+            {
+                try
+                {
+                    explorerProc.WaitForExit();
+                    try
+                    {
+                        Invoke(mMedia.Value.Pause);
+                    }
+                    catch
+                    {
+                    }
+
+                    WaitProcResume();
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        private static void WaitProcResume()
+        {
+            while (true)
+            {
+                var proc = Process.GetProcessesByName("explorer").FirstOrDefault(x => x.SessionId == mSessionId);
+                Thread.Sleep(500);
+                if (proc != null)
+                {
+                    break;
+                }
+
+                try
+                {
+                    Process.Start("explorer.exe");
+                    Thread.Sleep(1000);
+                }
+                catch
+                {
+                }
+            }
+
+            RestartApp();
         }
 
         private void WallpaperForm_Shown(object sender, EventArgs e)
@@ -320,6 +381,11 @@ namespace LiveWallpaperX.Project
                 return;
             }
 
+            RestartApp();
+        }
+
+        private static void RestartApp()
+        {
             ReleasePid();
             Application.Restart();
             Quit();
